@@ -9,6 +9,8 @@ class RiscvGnuToolchain13 < Formula
   depends_on "zstd"
   depends_on "libmpc"
 
+  conflicts_with "riscv-gnu-toolchain-14", because: "both install riscv64-unknown-elf-* tools"
+
   if Hardware::CPU.arm?
     url "https://github.com/cs107e/homebrew-cs107e/raw/master/BrewPackages/riscv-gnu-toolchain-arm.13.tar.gz"
     sha256 "d2a394e89898c116acb9f97ded6a27da762d2c3fb3cf884f760434fb4166ab0c"
