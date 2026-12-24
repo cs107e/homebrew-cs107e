@@ -12,10 +12,12 @@ To install the CS107e RISC-V embedded toolchain using Homebrew, run the followin
     $ brew install riscv-gnu-toolchain-14
 
 This installs gcc 14.2.0 (the same version as Ubuntu 26.04's
-`gcc-riscv64-unknown-elf`), binutils 2.47 and gdb 18.1 with a working
-`target sim`. The tools use the `riscv64-unknown-elf-` prefix, matching the
-Ubuntu/WSL packages. A bottle is provided for Apple Silicon on macOS 26 and
-later; other systems build from source (about 10 minutes on Apple Silicon).
+`gcc-riscv64-unknown-elf`), binutils 2.47, gdb 18.1 with a working
+`target sim`, the standalone simulator `riscv64-unknown-elf-run`, and
+`xfel` built from https://github.com/cs107e/xfel. The tools use the
+`riscv64-unknown-elf-` prefix, matching the Ubuntu/WSL packages. A bottle is
+provided for Apple Silicon on macOS 26 and later; other systems build from
+source (about 10 minutes on Apple Silicon).
 
 If the older prebuilt toolchain is installed, remove it first, since both
 install `riscv64-unknown-elf-*` tools:
