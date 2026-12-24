@@ -3,9 +3,12 @@
 # the guides do on a clean Ubuntu container and check that it works.
 #
 # Both jobs run in an ubuntu:26.04 container so the binary is built against,
-# and tested on, the same Ubuntu release students use. To publish: download
-# the riscv64-gdb-wsl artifact from the run's summary page, unzip it, and
-# commit riscv64-gdb-wsl.tar.xz to the root of this repo.
+# and tested on, the same Ubuntu release students use.
+#
+# The guides download the archive from the "wsl-tools" release (a fixed tag,
+# so the URL never changes). To publish, replace the asset in that release:
+#   gh run download <run-id> --name riscv64-gdb-wsl --dir out
+#   gh release upload wsl-tools out/riscv64-gdb-wsl.tar.xz --clobber
 
 name: build WSL gdb
 

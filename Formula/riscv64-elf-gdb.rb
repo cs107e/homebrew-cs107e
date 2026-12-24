@@ -7,7 +7,7 @@ class Riscv64ElfGdb < Formula
   license "GPL-3.0-or-later"
 
   bottle do
-    root_url "https://github.com/cs107e/homebrew-cs107e/raw/master/BrewPackages"
+    root_url "https://github.com/cs107e/homebrew-cs107e/releases/download/riscv64-elf-gdb-18.1"
     sha256 arm64_tahoe: "7aa8772e90ae86c0aae1b8bd73c41eb240104968132ae6f1ae24be0cfb320c2d"
   end
 
