@@ -1,0 +1,87 @@
+# Build Homebrew bottles for a formula in this tap on GitHub's macOS runners.
+#
+# Each matrix job builds the formula from source (--build-bottle), runs its
+# test block, and uploads the bottle plus its JSON as a run artifact. To publish:
+#   1. download the artifacts from the run's summary page and unzip them
+#      into the root of this repo
+#   2. move the *.bottle.tar.gz files into BrewPackages/
+#   3. brew bottle --merge --write --no-commit *.bottle.json
+#      (adds one sha256 line per tag to the formula's bottle block;
+#      check the diff, and delete the arm64_tahoe line if it is still
+#      there, since the arm64_sequoia bottle covers Tahoe too)
+#   4. commit the formula and the bottles, delete the .json files
+#
+# An arm64_sequoia bottle is also used on newer macOS (Tahoe), so the
+# macos-15 job covers every Apple Silicon Mac running Sequoia or later.
+
+name: build bottles
+
+on:
+  workflow_dispatch:
+    inputs:
+      formula:
+        description: Formula to bottle (name within this tap)
+        required: true
+        default: riscv-gnu-toolchain-14
+  push:
+    paths:
+      - .github/workflows/bottles.yml
+      - Formula/riscv-gnu-toolchain-14.rb
+
+env:
+  FORMULA: cs107e/cs107e/${{ inputs.formula || 'riscv-gnu-toolchain-14' }}
+  ROOT_URL: https://github.com/cs107e/homebrew-cs107e/raw/master/BrewPackages
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
+
+jobs:
+  bottle:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    steps:
+      # Checks out this repo at the triggering ref and installs it as the
+      # cs107e/cs107e tap, so the formula on this branch is the one built.
+      - name: Set up Homebrew and tap
+        id: brew
+        uses: Homebrew/actions/setup-homebrew@main
+
+      - name: Show what is being built
+        run: |
+          sw_vers
+          uname -m
+          brew --version
+          git -C "${{ steps.brew.outputs.repository-path }}" log -1 --oneline
+          brew info "$FORMULA"
+
+      - name: Build from source
+        run: brew install --build-bottle --verbose "$FORMULA"
+
+      - name: Test
+        run: brew test --verbose "$FORMULA"
+
+      - name: Bottle
+        run: |
+          mkdir bottles
+          cd bottles
+          brew bottle --json --root-url="$ROOT_URL" "$FORMULA"
+          # brew writes name--version.tag.bottle.tar.gz locally, but the URL it
+          # downloads from uses the "filename" in the JSON (single dash). Rename
+          # so the files can be committed to BrewPackages/ as-is.
+          for json in *.bottle.json; do
+            jq -r '.[].bottle.tags[] | "\(.local_filename) \(.filename)"' "$json" |
+              while read -r local remote; do
+                if [ "$local" != "$remote" ]; then mv "$local" "$remote"; fi
+              done
+          done
+          ls -l
+
+      - name: Upload bottle
+        uses: actions/upload-artifact@v7
+        with:
+          name: bottle-${{ matrix.os }}
+          path: bottles/*
+          if-no-files-found: error
