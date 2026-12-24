@@ -1,0 +1,106 @@
+# Build the prebuilt gdb for the WSL and Linux install guides
+# (riscv64-gdb-wsl.tar.xz) with scripts/build-gdb.sh, then install it the way
+# the guides do on a clean Ubuntu container and check that it works.
+#
+# Both jobs run in an ubuntu:26.04 container so the binary is built against,
+# and tested on, the same Ubuntu release students use. To publish: download
+# the riscv64-gdb-wsl artifact from the run's summary page, unzip it, and
+# commit riscv64-gdb-wsl.tar.xz to the root of this repo.
+
+name: build WSL gdb
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: gdb version (as listed by scripts/build-gdb.sh -l, without "gdb-")
+        required: true
+        default: "18.1"
+  push:
+    paths:
+      - .github/workflows/wsl-gdb.yml
+      - scripts/build-gdb.sh
+
+env:
+  GDB_VERSION: ${{ inputs.version || '18.1' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and package gdb
+        run: bash scripts/build-gdb.sh -db "gdb-$GDB_VERSION"
+
+      - name: Show result
+        run: |
+          ls -l "gdb-$GDB_VERSION/riscv64-gdb-wsl.tar.xz"
+          bsdtar -tvf "gdb-$GDB_VERSION/riscv64-gdb-wsl.tar.xz"
+
+      - name: Upload archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: riscv64-gdb-wsl
+          path: gdb-${{ env.GDB_VERSION }}/riscv64-gdb-wsl.tar.xz
+          if-no-files-found: error
+
+  # Fresh container with only what the install guides install, then the guides'
+  # exact unpack command. Catches missing shared libraries and sim regressions.
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 30
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      GDB: /usr/local/bin/riscv64-unknown-elf-gdb
+    steps:
+      - name: Install packages from the guide
+        run: |
+          apt-get update
+          apt-get install -y build-essential gcc-riscv64-unknown-elf libarchive-tools
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: riscv64-gdb-wsl
+
+      - name: Unpack as the guide does
+        run: bsdtar -xvf riscv64-gdb-wsl.tar.xz -C /usr/local/bin
+
+      - name: Shared libraries
+        run: |
+          ldd "$GDB"
+          if ldd "$GDB" | grep -q "not found"; then
+            echo "::error::gdb needs a library that a stock Ubuntu install lacks"
+            exit 1
+          fi
+
+      - name: Configuration
+        run: |
+          "$GDB" --version
+          "$GDB" -nx -batch -ex 'show configuration' | tee config.txt
+          for opt in --with-expat --enable-tui --without-python; do
+            grep -q -- "$opt" config.txt || { echo "::error::expected $opt"; exit 1; }
+          done
+          # the layout command only exists when TUI is compiled in
+          "$GDB" -nx -batch -ex 'help layout'
+
+      - name: Simulator breakpoint and resume
+        run: |
+          # Resuming from a breakpoint in the simulator must not abort
+          # (sourceware bug 35187). Built rv64im like CS107e code; the sim
+          # does not execute compressed instructions.
+          cat > loop.c <<'EOF'
+          void _start(void) {
+            volatile int n = 0;
+            while (1) n++;
+          }
+          EOF
+          riscv64-unknown-elf-gcc -march=rv64im -mabi=lp64 -g -O0 -nostdlib -ffreestanding -o loop.elf loop.c
+          "$GDB" -nx -batch -ex 'target sim' -ex load -ex 'break loop.c:3' \
+            -ex run -ex continue -ex continue -ex 'print n' loop.elf 2>&1 | tee sim.txt
+          if grep -q "assertion failed" sim.txt; then echo "::error::sim aborted"; exit 1; fi
+          grep -q '\$1 = 2' sim.txt || { echo "::error::expected n = 2 after two continues"; exit 1; }
