@@ -1,5 +1,5 @@
 class RiscvGnuToolchain14 < Formula
-  desc "RISC-V bare-metal toolchain for CS107e (gcc, binutils, gdb with working sim)"
+  desc "RISC-V bare-metal toolchain for CS107e (gcc, binutils, gdb, xfel)"
   homepage "https://cs107e.github.io/guides/install/"
   # gcc 14.2.0 matches Ubuntu 26.04's gcc-riscv64-unknown-elf
   url "https://ftpmirror.gnu.org/gcc/gcc-14.2.0/gcc-14.2.0.tar.xz"
@@ -12,13 +12,14 @@ class RiscvGnuToolchain14 < Formula
 
   bottle do
     root_url "https://github.com/cs107e/homebrew-cs107e/raw/master/BrewPackages"
-    sha256 arm64_tahoe: "eed3dd249df55de098df46355faff0feaeeb946afe25a223149b67da7f03be7e"
+    sha256 arm64_tahoe: "0206c2641c89b85af0eee7d16b7820c4bc89f31cb9ddbdec3648d31266b4b5c8"
   end
 
   depends_on "pkgconf" => :build
   depends_on "texinfo" => :build
   depends_on "gmp"
   depends_on "libmpc"
+  depends_on "libusb" # xfel
   depends_on "mpfr"
   depends_on "python@3.15"
   depends_on "readline"
@@ -43,6 +44,14 @@ class RiscvGnuToolchain14 < Formula
     url "https://ftpmirror.gnu.org/gdb/gdb-18.1.tar.xz"
     mirror "https://ftp.gnu.org/gnu/gdb/gdb-18.1.tar.xz"
     sha256 "cd9fc3fe2b47743840e42c1592d3d87f8302eb18639c0b8b4ba0898002e2348f"
+  end
+
+  # CS107e fork of xfel (Mango Pi FEL loader): upstream xboot/xfel plus
+  # clearer error messages and a shorter USB timeout
+  resource "xfel" do
+    url "https://github.com/cs107e/xfel/archive/8eab0be1aac9bdf4c251e20bbcd3e094453b28a7.tar.gz"
+    version "1.3.2-cs107e-8eab0be"
+    sha256 "4e475ab8f5abb9f05360b5ad0ec2f1ce7cb8329e2ea72be1bcb0cbffa3f3b9e8"
   end
 
   deny_network_access!
@@ -140,9 +149,16 @@ class RiscvGnuToolchain14 < Formula
         modules = File.read("sim/riscv/modules.c")
         odie "sim/riscv/modules.c has no modules" unless modules.include?("sim_install_engine")
 
-        # Don't install bfd or opcodes again, binutils already did
+        # Don't install bfd or opcodes again, binutils already did.
+        # install-sim adds the standalone simulator, #{target}-run
         system "make", "install-gdb"
+        system "make", "install-sim"
       end
+    end
+
+    resource("xfel").stage do
+      system "make", "CC=#{ENV.cc}"
+      bin.install "xfel"
     end
   end
 
@@ -164,6 +180,20 @@ class RiscvGnuToolchain14 < Formula
     system bin/"#{target}-gcc", "-march=rv64im", "-mabi=lp64", "-nostdlib", "-ffreestanding",
            "-Wl,--entry=f", "-o", "soft.elf", "soft.c", "-lgcc"
     assert_match "__mulsf3", shell_output("#{bin}/#{target}-nm soft.elf")
+
+    # The standalone simulator runs a program and returns its exit code
+    (testpath/"exit.s").write <<~ASM
+      .globl _start
+      _start:
+        li a0, 7
+        li a7, 93
+        ecall
+    ASM
+    system bin/"#{target}-gcc", "-march=rv64im", "-mabi=lp64", "-nostdlib", "-o", "exit.elf", "exit.s"
+    shell_output("#{bin}/#{target}-run exit.elf", 7)
+
+    assert_match "xfel(v1.3.2)", shell_output("#{bin}/xfel")
+    assert_match "found no connected", shell_output("#{bin}/xfel version 2>&1", 255)
 
     output = shell_output("#{bin}/#{target}-gdb -nx -batch -ex 'target sim' -ex load " \
                           "-ex 'break loop.c:3' -ex run -ex continue -ex continue -ex 'print n' loop.elf 2>&1")
