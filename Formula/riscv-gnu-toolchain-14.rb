@@ -10,6 +10,12 @@ class RiscvGnuToolchain14 < Formula
     { "GPL-3.0-or-later" => { with: "GCC-exception-3.1" } },
   ]
 
+  bottle do
+    root_url "https://github.com/cs107e/homebrew-cs107e/releases/download/riscv-gnu-toolchain-14-14.2.0"
+    sha256 arm64_sequoia: "3b6d77950a04b9230bfa6e46c760ab6ffe2fb86fb80310ad9a81d9ea028c9c48"
+    sha256 sequoia:       "b26b4c26172d6fefef0b50cf8e69f133dde11316534de3f88f66afd0b2e673dc"
+  end
+
   depends_on "pkgconf" => :build
   depends_on "texinfo" => :build
   depends_on "gmp"
