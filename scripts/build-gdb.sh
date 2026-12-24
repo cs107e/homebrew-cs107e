@@ -99,7 +99,7 @@ do_install() {
   bsdtar --uid 0 --gid 0 --uname root --gname root -cvJf "$pkg" -C "$bindir" "$gdb_bin"
   msg "Package created at $PWD/$pkg"
   echo "    Install with:"
-  echo "      sudo apt install libarchive-tools"
+  echo "      sudo apt install libarchive-tools libexpat1"
   echo "      sudo bsdtar -xvf $pkg -C /usr/local/bin"
   exit 0
 }

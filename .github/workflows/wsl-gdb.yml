@@ -61,7 +61,7 @@ jobs:
       - name: Install packages from the guide
         run: |
           apt-get update
-          apt-get install -y build-essential gcc-riscv64-unknown-elf libarchive-tools
+          apt-get install -y build-essential gcc-riscv64-unknown-elf libarchive-tools libexpat1
 
       - uses: actions/download-artifact@v8
         with:
