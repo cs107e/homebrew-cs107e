@@ -5,10 +5,12 @@
 # Both jobs run in an ubuntu:26.04 container so the binary is built against,
 # and tested on, the same Ubuntu release students use.
 #
-# The guides download the archive from the "wsl-tools" release (a fixed tag,
-# so the URL never changes). To publish, replace the asset in that release:
-#   gh run download <run-id> --name riscv64-gdb-wsl --dir out
-#   gh release upload wsl-tools out/riscv64-gdb-wsl.tar.xz --clobber
+# Builds for x86-64 (riscv64-gdb-wsl.tar.xz, used by the WSL and Linux guides)
+# and ARM64 Linux (riscv64-gdb-linux-arm64.tar.xz). The guides download from
+# the "wsl-tools" release (a fixed tag, so URLs never change). To publish,
+# replace the assets in that release:
+#   gh run download <run-id> --pattern 'riscv64-gdb-*' --dir out
+#   gh release upload wsl-tools out/*/*.tar.xz --clobber
 
 name: build WSL gdb
 
@@ -30,7 +32,17 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest      # x86-64: WSL and Linux PCs
+            arch: x86_64
+            pkg: riscv64-gdb-wsl.tar.xz
+          - runner: ubuntu-24.04-arm   # ARM64: Linux on ARM (VMs, Asahi, Raspberry Pi)
+            arch: arm64
+            pkg: riscv64-gdb-linux-arm64.tar.xz
+    runs-on: ${{ matrix.runner }}
     container: ubuntu:26.04
     timeout-minutes: 120
     steps:
@@ -41,21 +53,32 @@ jobs:
 
       - name: Show result
         run: |
-          ls -l "gdb-$GDB_VERSION/riscv64-gdb-wsl.tar.xz"
-          bsdtar -tvf "gdb-$GDB_VERSION/riscv64-gdb-wsl.tar.xz"
+          ls -l "gdb-$GDB_VERSION/${{ matrix.pkg }}"
+          bsdtar -tvf "gdb-$GDB_VERSION/${{ matrix.pkg }}"
+          file "gdb-$GDB_VERSION/stage/usr/local/bin/riscv64-unknown-elf-gdb" || true
 
       - name: Upload archive
         uses: actions/upload-artifact@v7
         with:
-          name: riscv64-gdb-wsl
-          path: gdb-${{ env.GDB_VERSION }}/riscv64-gdb-wsl.tar.xz
+          name: riscv64-gdb-${{ matrix.arch }}
+          path: gdb-${{ env.GDB_VERSION }}/${{ matrix.pkg }}
           if-no-files-found: error
 
   # Fresh container with only what the install guides install, then the guides'
   # exact unpack command. Catches missing shared libraries and sim regressions.
   test:
     needs: build
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest      # x86-64: WSL and Linux PCs
+            arch: x86_64
+            pkg: riscv64-gdb-wsl.tar.xz
+          - runner: ubuntu-24.04-arm   # ARM64: Linux on ARM (VMs, Asahi, Raspberry Pi)
+            arch: arm64
+            pkg: riscv64-gdb-linux-arm64.tar.xz
+    runs-on: ${{ matrix.runner }}
     container: ubuntu:26.04
     timeout-minutes: 30
     env:
@@ -69,10 +92,10 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: riscv64-gdb-wsl
+          name: riscv64-gdb-${{ matrix.arch }}
 
       - name: Unpack as the guide does
-        run: bsdtar -xvf riscv64-gdb-wsl.tar.xz -C /usr/local/bin
+        run: bsdtar -xvf "${{ matrix.pkg }}" -C /usr/local/bin
 
       - name: Shared libraries
         run: |

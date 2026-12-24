@@ -13,7 +13,12 @@ list_url=https://ftp.gnu.org/gnu/gdb/     # main site, for a dependable listing
 # Package is just the gdb binary, unpacked flat into /usr/local/bin (see the install guides).
 # Without Python, gdb needs nothing from its data directory (share/gdb) at run time.
 prefix=/usr/local
-pkg=riscv64-gdb-wsl.tar.xz
+# Archive name by architecture; x86-64 keeps its original name, which the guides use
+case $(uname -m) in
+  x86_64)  pkg=riscv64-gdb-wsl.tar.xz ;;
+  aarch64) pkg=riscv64-gdb-linux-arm64.tar.xz ;;
+  *)       echo "Unsupported architecture: $(uname -m)"; exit 1 ;;
+esac
 gdb_bin=riscv64-unknown-elf-gdb
 configure_opts=(
   --target=riscv64-unknown-elf
