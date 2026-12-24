@@ -34,6 +34,13 @@ same formula with the fix:
     $ brew uninstall riscv64-elf-gdb     # if the core version is installed
     $ brew install cs107e/cs107e/riscv64-elf-gdb
 
+## Old ARM toolchain
+
+`arm-none-eabi-9` (gcc 9.2, Intel binaries) is the toolchain from the
+Raspberry Pi era of CS107e, kept for reference:
+
+    $ brew install cs107e/cs107e/arm-none-eabi-9
+
 ## WSL and Linux downloads
 
 The WSL and Linux install guides download prebuilt files from the
