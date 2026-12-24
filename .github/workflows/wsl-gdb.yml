@@ -20,6 +20,7 @@ on:
         required: true
         default: "18.1"
   push:
+    branches: ['**']   # branches only: creating a release tag must not start a build
     paths:
       - .github/workflows/wsl-gdb.yml
       - scripts/build-gdb.sh

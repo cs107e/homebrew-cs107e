@@ -29,6 +29,7 @@ on:
         required: true
         default: riscv-gnu-toolchain-14
   push:
+    branches: ['**']   # branches only: creating a release tag must not start a build
     paths:
       - .github/workflows/bottles.yml
       - Formula/riscv-gnu-toolchain-14.rb
