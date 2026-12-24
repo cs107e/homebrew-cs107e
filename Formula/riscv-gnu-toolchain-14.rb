@@ -10,21 +10,13 @@ class RiscvGnuToolchain14 < Formula
     { "GPL-3.0-or-later" => { with: "GCC-exception-3.1" } },
   ]
 
-  bottle do
-    root_url "https://github.com/cs107e/homebrew-cs107e/raw/master/BrewPackages"
-    sha256 arm64_tahoe: "0206c2641c89b85af0eee7d16b7820c4bc89f31cb9ddbdec3648d31266b4b5c8"
-  end
-
   depends_on "pkgconf" => :build
   depends_on "texinfo" => :build
   depends_on "gmp"
   depends_on "libmpc"
   depends_on "libusb" # xfel
   depends_on "mpfr"
-  depends_on "python@3.15"
   depends_on "readline"
-  depends_on "xz" # lzma support in gdb
-  depends_on "zstd"
 
   uses_from_macos "expat", since: :sequoia
   uses_from_macos "ncurses"
@@ -68,7 +60,7 @@ class RiscvGnuToolchain14 < Formula
                             "--libdir=#{lib}/#{target}",
                             "--infodir=#{info}/#{target}",
                             "--with-system-zlib",
-                            "--with-zstd",
+                            "--without-zstd",
                             "--disable-nls",
                             "--disable-gdb",
                             "--disable-gdbserver",
@@ -96,6 +88,7 @@ class RiscvGnuToolchain14 < Formula
                              "--with-multilib-generator=#{multilibs}",
                              "--without-headers",
                              "--with-system-zlib",
+                             "--without-zstd",
                              "--enable-languages=c"
       system "make", "all-gcc"
       system "make", "install-gcc"
@@ -136,11 +129,11 @@ class RiscvGnuToolchain14 < Formula
                                "--enable-tui",
                                "--with-curses",
                                "--with-expat",
-                               "--with-lzma",
-                               "--with-python=#{formula_opt_bin("python@3.15")}/python3.15",
+                               "--without-lzma",
+                               "--without-python",
                                "--with-system-readline",
                                "--with-system-zlib",
-                               "--with-zstd"
+                               "--without-zstd"
         ENV.deparallelize do # Error: common/version.c-stamp.tmp: No such file or directory
           system "make"
         end

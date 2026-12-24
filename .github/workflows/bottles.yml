@@ -57,6 +57,16 @@ jobs:
           git -C "${{ steps.brew.outputs.repository-path }}" log -1 --oneline
           brew info "$FORMULA"
 
+      # Homebrew stopped building Intel bottles (Sept 2026), and brew refuses to
+      # build missing dependencies from source on its own. So on Intel, build
+      # every dependency from source first, in dependency order.
+      - name: Build dependencies from source (Intel)
+        if: runner.arch == 'X64'
+        run: |
+          deps=$(brew deps --include-build --topological "$FORMULA")
+          echo "Dependencies: $deps"
+          brew install --build-from-source $deps
+
       - name: Build from source
         run: brew install --build-bottle --verbose "$FORMULA"
 
